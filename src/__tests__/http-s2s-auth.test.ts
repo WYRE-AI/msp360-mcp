@@ -11,6 +11,7 @@
 import { createHmac } from 'node:crypto';
 import { request as httpRequest, type Server as HttpServer } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import * as client from '../client.js';
 import { jsonResponse } from './test-helpers.js';
 import { startHttpTransport } from '../http.js';
@@ -446,6 +447,33 @@ describe('gateway /mcp auth', () => {
     assertNoSecrets(response.body);
     expect(credsSpy).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('returns 500 when transport handling fails and logs without credentials', async () => {
+    const logs = captureStderr();
+    const handleRequestSpy = vi
+      .spyOn(StreamableHTTPServerTransport.prototype, 'handleRequest')
+      .mockRejectedValue(new Error('transport unavailable'));
+    const port = await startGateway();
+
+    const response = await sendHttp({
+      port,
+      method: 'POST',
+      path: '/mcp',
+      headers: mcpHeaders({
+        'x-gateway-s2s': mintS2sHeader(S2S_SECRET),
+        'x-msp360-username': 'header-user',
+        'x-msp360-password': 'header-pass',
+      }),
+      body: companiesCall,
+    });
+
+    expect(response.status).toBe(500);
+    expect(response.body).toContain('Internal server error');
+    expect(logs.text()).toContain('MCP request failed');
+    expect(logs.text()).not.toContain('transport unavailable');
+    assertNoSecrets(logs.text());
+    expect(handleRequestSpy).toHaveBeenCalled();
   });
 });
 

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Oversized tool input errors now explain how to reduce the element count or split the input across multiple calls.
+- Tool input errors now read `Tool input has more than N values. Send fewer or shorter values.` instead of `Tool input exceeds the maximum of N elements`.
 
 - **The HTTP transport no longer exits on a malformed request (WYREAI-741).** The request
   target was parsed against the client-supplied `Host` header, and a value that does not parse

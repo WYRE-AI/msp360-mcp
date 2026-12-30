@@ -7,39 +7,27 @@
  * Raw sockets are used because fetch() refuses to send these requests.
  * Regression test for WYREAI-741 (reference fix: halopsa-mcp#113).
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { connect, createServer as createNetServer } from 'node:net';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { connect, type AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { startHttpServer } from '../http.js';
 
 let server: Server;
 let port: number;
 
-/** Ask the OS for a free port by briefly binding port 0. */
-function getFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createNetServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number };
-      probe.close(() => resolve(port));
-    });
-  });
-}
-
 beforeAll(async () => {
-  port = await getFreePort();
-  process.env.MCP_HTTP_PORT = String(port);
-  process.env.MCP_HTTP_HOST = '127.0.0.1';
-  process.env.MCP_ALLOW_INSECURE_DEV = '1';
-  delete process.env.CONDUIT_S2S_SECRET;
-  delete process.env.AUTH_MODE;
-  server = (await startHttpServer()) as Server;
+  vi.stubEnv('MCP_HTTP_PORT', '0');
+  vi.stubEnv('MCP_HTTP_HOST', '127.0.0.1');
+  vi.stubEnv('MCP_ALLOW_INSECURE_DEV', '1');
+  vi.stubEnv('CONDUIT_S2S_SECRET', undefined);
+  vi.stubEnv('AUTH_MODE', undefined);
+  server = await startHttpServer();
+  port = (server.address() as AddressInfo).port;
 });
 
 afterAll(async () => {
-  server.closeAllConnections();
-  await new Promise((resolve) => server.close(resolve));
+  vi.unstubAllEnvs();
+  if (server) await server[Symbol.asyncDispose]();
 });
 
 /** Send raw HTTP bytes, return the status line and body. */
